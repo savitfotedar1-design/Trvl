@@ -1,0 +1,18 @@
+{
+  "name": "Trvl — Rides, Parcels & Safety",
+  "short_name": "Trvl",
+  "description": "Smart ride booking, parcel delivery, tourist hotspots, and live safety sharing across India.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/854/854878.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
