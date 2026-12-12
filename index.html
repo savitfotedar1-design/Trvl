@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickRide — Uber Clone</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    #map {
+      height: 100%;
+      width: 100%;
+    }
+
+    .car-icon {
+      font-size: 24px;
+      text-align: center;
+      line-height: 24px;
+      transition: transform 0.3s linear;
+    }
+  </style>
+</head>
+<body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
+
+  <!-- Top Navbar -->
+  <header class="bg-black text-white p-4 flex justify-between items-center z-20 shadow-md">
+    <h1 class="text-xl font-bold tracking-tight">QuickRide</h1>
+    <span id="status-badge" class="text-xs bg-zinc-800 px-3 py-1 rounded-full text-green-400">
+      Ready to book
+    </span>
+  </header>
+
+  <!-- Interactive Map -->
+  <div id="map" class="flex-1 w-full z-10"></div>
+
+  <!-- Bottom Booking Drawer -->
+  <div class="bg-white rounded-t-3xl shadow-2xl p-5 z-20 max-w-lg w-full mx-auto">
+    <div id="booking-form">
+      <h2 class="text-lg font-bold mb-3">Where to?</h2>
+      
+      <div class="space-y-2 mb-4">
+        <input id="pickup-input" type="text" value="Current Location (Central Station)" readonly
+          class="w-full p-3 bg-gray-100 rounded-lg text-sm font-medium text-gray-700" />
+        <select id="dropoff-select"
+          class="w-full p-3 bg-gray-100 rounded-lg text-sm font-medium text-gray-900 border border-gray-300">
+          <option value="0">Airport Terminal 1 (12.4 km)</option>
+          <option value="1">City Tech Park (6.2 km)</option>
+          <option value="2">Grand Mall & Plaza (3.5 km)</option>
+        </select>
+      </div>
+
+      <!-- Vehicle Options -->
+      <div class="grid grid-cols-3 gap-2 mb-4">
+        <button data-rate="1.5" data-name="RideGo" class="ride-option border-2 border-black bg-gray-50 p-3 rounded-xl text-left">
+          <div class="font-bold text-sm">RideGo</div>
+          <div class="text-xs text-gray-500">Affordable</div>
+          <div class="font-semibold text-sm mt-1 price-tag">$18.60</div>
+        </button>
+        <button data-rate="2.2" data-name="Comfort" class="ride-option border border-gray-200 p-3 rounded-xl text-left">
+          <div class="font-bold text-sm">Comfort</div>
+          <div class="text-xs text-gray-500">Newer cars</div>
+          <div class="font-semibold text-sm mt-1 price-tag">$27.28</div>
+        </button>
+        <button data-rate="3.0" data-name="Black XL" class="ride-option border border-gray-200 p-3 rounded-xl text-left">
+          <div class="font-bold text-sm">Black XL</div>
+          <div class="text-xs text-gray-500">6 seats</div>
+          <div class="font-semibold text-sm mt-1 price-tag">$37.20</div>
+        </button>
+      </div>
+
+      <button id="book-btn" class="w-full bg-black text-white py-3.5 rounded-xl font-bold hover:bg-zinc-800 transition">
+        Confirm RideGo
+      </button>
+    </div>
+
+    <!-- Active Ride Panel (Hidden by default) -->
+    <div id="ride-status-panel" class="hidden text-center py-2">
+      <div class="animate-pulse text-sm font-semibold text-blue-600 mb-1" id="driver-eta">
+        Driver arriving in 2 mins...
+      </div>
+      <h3 class="text-lg font-bold" id="driver-info">Alex • Toyota Camry (ABC-1234)</h3>
+      <p class="text-xs text-gray-500 mb-4" id="trip-summary">Heading to Airport Terminal 1</p>
+      <button id="cancel-btn" class="w-full bg-red-100 text-red-600 py-2.5 rounded-xl font-semibold text-sm">
+        Cancel Ride
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const pickupCoords = [28.6139, 77.2090];
+    const destinations = [
+      { name: "Airport Terminal 1", coords: [28.5562, 77.1000], km: 12.4 },
+      { name: "City Tech Park", coords: [28.6304, 77.2177], km: 6.2 },
+      { name: "Grand Mall & Plaza", coords: [28.6129, 77.2295], km: 3.5 }
+    ];
+
+    let selectedDest = destinations[0];
+    let selectedRate = 1.5;
+    let selectedTier = "RideGo";
+    let routeLine = null;
+    let driverMarker = null;
+    let rideInterval = null;
+
+    const map = L.map('map', { zoomControl: false }).setView(pickupCoords, 13);
+    L.
