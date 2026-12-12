@@ -2,105 +2,928 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QuickRide — Uber Clone</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Trvl — Smart Mobility, Parcels & Safety (India)</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
   <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
     #map {
       height: 100%;
       width: 100%;
+      background: #e5e7eb;
     }
-
     .car-icon {
-      font-size: 24px;
+      font-size: 26px;
       text-align: center;
-      line-height: 24px;
-      transition: transform 0.3s linear;
+      line-height: 26px;
+    }
+    button, input, select {
+      touch-action: manipulation;
     }
   </style>
 </head>
-<body class="bg-gray-100 h-screen flex flex-col overflow-hidden">
+<body class="bg-gray-100 h-[100dvh] flex flex-col overflow-hidden">
 
   <!-- Top Navbar -->
-  <header class="bg-black text-white p-4 flex justify-between items-center z-20 shadow-md">
-    <h1 class="text-xl font-bold tracking-tight">QuickRide</h1>
-    <span id="status-badge" class="text-xs bg-zinc-800 px-3 py-1 rounded-full text-green-400">
-      Ready to book
-    </span>
+  <header class="bg-black text-white px-3 sm:px-4 py-3 flex justify-between items-center z-30 shadow-md shrink-0">
+    <div class="flex items-center gap-2">
+      <h1 class="text-xl font-bold tracking-tight">Trvl</h1>
+      <span class="text-[11px] bg-zinc-800 text-zinc-300 px-2 py-0.5 rounded">India</span>
+      <span id="surge-badge" class="hidden text-[10px] bg-amber-500 text-black font-bold px-2 py-0.5 rounded-full">
+        ⚡ 1.25x Peak
+      </span>
+    </div>
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="open-history-btn" type="button"
+        class="text-xs bg-zinc-800 hover:bg-zinc-700 text-white px-2.5 py-1 rounded-full font-semibold">
+        📜 History
+      </button>
+      <button id="open-safety-btn" type="button"
+        class="text-xs bg-red-600 hover:bg-red-700 text-white px-2.5 py-1 rounded-full font-semibold">
+        🛡️ Safety
+      </button>
+      <span id="status-badge" class="hidden sm:inline-block text-xs bg-zinc-800 px-3 py-1 rounded-full text-green-400 font-medium">
+        Ready
+      </span>
+    </div>
   </header>
 
   <!-- Interactive Map -->
-  <div id="map" class="flex-1 w-full z-10"></div>
+  <div class="relative flex-1 w-full z-10">
+    <div id="map"></div>
+    <button id="locate-btn" type="button"
+      class="absolute bottom-4 right-4 z-[500] bg-white text-black px-3.5 py-2 rounded-full shadow-lg text-xs font-bold border border-gray-200 active:scale-95">
+      📍 My Location
+    </button>
+  </div>
 
   <!-- Bottom Booking Drawer -->
-  <div class="bg-white rounded-t-3xl shadow-2xl p-5 z-20 max-w-lg w-full mx-auto">
+  <div class="relative bg-white rounded-t-3xl shadow-2xl p-4 sm:p-5 z-30 max-w-lg w-full mx-auto shrink-0 max-h-[65dvh] overflow-y-auto">
     <div id="booking-form">
-      <h2 class="text-lg font-bold mb-3">Where to?</h2>
-      
-      <div class="space-y-2 mb-4">
-        <input id="pickup-input" type="text" value="Current Location (Central Station)" readonly
-          class="w-full p-3 bg-gray-100 rounded-lg text-sm font-medium text-gray-700" />
-        <select id="dropoff-select"
-          class="w-full p-3 bg-gray-100 rounded-lg text-sm font-medium text-gray-900 border border-gray-300">
-          <option value="0">Airport Terminal 1 (12.4 km)</option>
-          <option value="1">City Tech Park (6.2 km)</option>
-          <option value="2">Grand Mall & Plaza (3.5 km)</option>
-        </select>
+
+      <!-- Mode Switcher & Distance -->
+      <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="inline-flex bg-gray-100 p-1 rounded-xl">
+          <button id="mode-ride-btn" type="button"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-black text-white transition">
+            🚖 Ride
+          </button>
+          <button id="mode-parcel-btn" type="button"
+            class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:text-black transition">
+            📦 Parcel
+          </button>
+        </div>
+        <span id="distance-label" class="text-xs font-semibold text-gray-500">Select destination</span>
       </div>
 
-      <!-- Vehicle Options -->
-      <div class="grid grid-cols-3 gap-2 mb-4">
-        <button data-rate="1.5" data-name="RideGo" class="ride-option border-2 border-black bg-gray-50 p-3 rounded-xl text-left">
-          <div class="font-bold text-sm">RideGo</div>
-          <div class="text-xs text-gray-500">Affordable</div>
-          <div class="font-semibold text-sm mt-1 price-tag">$18.60</div>
-        </button>
-        <button data-rate="2.2" data-name="Comfort" class="ride-option border border-gray-200 p-3 rounded-xl text-left">
-          <div class="font-bold text-sm">Comfort</div>
-          <div class="text-xs text-gray-500">Newer cars</div>
-          <div class="font-semibold text-sm mt-1 price-tag">$27.28</div>
-        </button>
-        <button data-rate="3.0" data-name="Black XL" class="ride-option border border-gray-200 p-3 rounded-xl text-left">
-          <div class="font-bold text-sm">Black XL</div>
-          <div class="text-xs text-gray-500">6 seats</div>
-          <div class="font-semibold text-sm mt-1 price-tag">$37.20</div>
-        </button>
+      <!-- Pickup & Dropoff Search Inputs -->
+      <div class="space-y-2 mb-3 relative">
+        <div class="relative">
+          <input id="pickup-input" type="text" placeholder="Detecting your location..."
+            autocomplete="off"
+            class="w-full p-2.5 pr-8 bg-gray-100 rounded-xl text-sm font-medium text-gray-800 border border-transparent focus:border-black focus:bg-white outline-none" />
+          <span class="absolute right-3 top-2.5 text-xs text-green-600 font-bold">●</span>
+        </div>
+
+        <div class="relative">
+          <input id="dropoff-input" type="text" placeholder="Search any place in India (e.g. Bandra, Connaught Place)..."
+            autocomplete="off"
+            class="w-full p-2.5 pr-8 bg-gray-100 rounded-xl text-sm font-medium text-gray-900 border border-gray-300 focus:border-black focus:bg-white outline-none" />
+          <button id="clear-dropoff" type="button" class="hidden absolute right-3 top-2 text-gray-400 text-sm font-bold px-1">✕</button>
+        </div>
+
+        <!-- Search Results Dropdown -->
+        <ul id="search-results"
+          class="hidden max-h-40 overflow-y-auto bg-white border border-gray-200 rounded-xl shadow-xl divide-y divide-gray-100 text-sm z-50">
+        </ul>
       </div>
 
-      <button id="book-btn" class="w-full bg-black text-white py-3.5 rounded-xl font-bold hover:bg-zinc-800 transition">
+      <!-- Popular / Most Visited Places Near Drop Location -->
+      <div id="popular-places-box" class="hidden mb-3 bg-amber-50 border border-amber-200 rounded-xl p-2.5">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold text-amber-900 uppercase tracking-wide">
+            🔥 Most Visited Near Drop Location
+          </span>
+          <span id="popular-status" class="text-[11px] text-amber-700">Loading...</span>
+        </div>
+        <div id="popular-places-list" class="flex flex-wrap gap-1.5"></div>
+      </div>
+
+      <!-- Parcel Receiver Details (Parcel Mode Only) -->
+      <div id="parcel-details-box" class="hidden mb-3 bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
+        <div class="text-xs font-bold text-blue-900">📦 Receiver & Package Details</div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="receiver-name" type="text" placeholder="Receiver Name"
+            class="p-2 bg-white rounded-lg text-xs border border-blue-200 outline-none focus:border-black" />
+          <input id="receiver-phone" type="tel" placeholder="Receiver Phone"
+            class="p-2 bg-white rounded-lg text-xs border border-blue-200 outline-none focus:border-black" />
+        </div>
+        <input id="parcel-note" type="text" placeholder="Item type (e.g. Documents, Box, Food - Max 20kg)"
+          class="w-full p-2 bg-white rounded-lg text-xs border border-blue-200 outline-none focus:border-black" />
+      </div>
+
+      <!-- Vehicle / Parcel Options Grid -->
+      <div id="options-grid" class="grid grid-cols-3 gap-2 mb-3"></div>
+
+      <!-- Automation Row: Schedule Later + Split Fare -->
+      <div class="grid grid-cols-2 gap-2 mb-3">
+        <div class="bg-gray-50 border border-gray-200 rounded-xl p-2">
+          <label class="block text-[10px] font-bold text-gray-500 uppercase mb-1">🕒 Pickup Time</label>
+          <select id="schedule-type" class="w-full bg-transparent text-xs font-semibold text-gray-800 outline-none">
+            <option value="now">Leave Now</option>
+            <option value="later">Schedule Later</option>
+          </select>
+          <input id="schedule-datetime" type="datetime-local"
+            class="hidden mt-1.5 w-full text-[11px] bg-white border border-gray-300 rounded p-1" />
+        </div>
+
+        <div id="split-fare-box" class="bg-gray-50 border border-gray-200 rounded-xl p-2">
+          <div class="flex justify-between items-center mb-1">
+            <span class="text-[10px] font-bold text-gray-500 uppercase">💸 Split Fare</span>
+            <span id="split-per-person" class="text-[11px] font-bold text-green-700">₹-- / person</span>
+          </div>
+          <div class="flex items-center justify-between gap-1">
+            <select id="split-count" class="bg-transparent text-xs font-semibold text-gray-800 outline-none">
+              <option value="1">1 Rider</option>
+              <option value="2">2 Riders</option>
+              <option value="3">3 Riders</option>
+              <option value="4">4 Riders</option>
+            </select>
+            <button id="share-split-btn" type="button"
+              class="text-[10px] bg-green-600 text-white px-2 py-0.5 rounded font-bold">
+              Share Split
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <button id="book-btn" type="button"
+        class="w-full bg-black text-white py-3 rounded-xl font-bold text-sm active:bg-zinc-800 transition">
         Confirm RideGo
       </button>
     </div>
 
-    <!-- Active Ride Panel (Hidden by default) -->
-    <div id="ride-status-panel" class="hidden text-center py-2">
-      <div class="animate-pulse text-sm font-semibold text-blue-600 mb-1" id="driver-eta">
-        Driver arriving in 2 mins...
+    <!-- Active Ride / Parcel Panel -->
+    <div id="ride-status-panel" class="hidden text-center py-1">
+      <div class="flex items-center justify-between bg-zinc-900 text-white rounded-xl px-3 py-2 mb-2">
+        <div class="text-left">
+          <div class="text-[10px] text-zinc-400 uppercase">4-Digit Handover PIN</div>
+          <div class="text-xs text-zinc-300">Share with partner at pickup</div>
+        </div>
+        <div id="trip-pin-display" class="text-xl font-mono font-extrabold tracking-widest text-amber-400">
+          4829
+        </div>
       </div>
-      <h3 class="text-lg font-bold" id="driver-info">Alex • Toyota Camry (ABC-1234)</h3>
-      <p class="text-xs text-gray-500 mb-4" id="trip-summary">Heading to Airport Terminal 1</p>
-      <button id="cancel-btn" class="w-full bg-red-100 text-red-600 py-2.5 rounded-xl font-semibold text-sm">
-        Cancel Ride
-      </button>
+
+      <div class="animate-pulse text-sm font-semibold text-blue-600 mb-0.5" id="driver-eta">
+        Partner arriving in 3 mins...
+      </div>
+      <h3 class="text-base font-bold" id="driver-info">Rahul • Maruti Dzire (MH-02-AB-1234)</h3>
+      <p class="text-xs text-gray-500 mb-2.5" id="trip-summary">Heading to destination</p>
+
+      <!-- Live Safety Share Bar -->
+      <div class="bg-red-50 border border-red-200 rounded-xl p-2 mb-2.5 flex items-center justify-between gap-2">
+        <div class="text-left">
+          <div class="text-xs font-bold text-red-800">🛡️ Trip Safety Active</div>
+          <div id="active-contact-label" class="text-[11px] text-red-600">No emergency contact saved</div>
+        </div>
+        <button id="trip-share-btn" type="button"
+          class="bg-red-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg shrink-0 hover:bg-red-700">
+          Share Live Trip
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button id="complete-trip-btn" type="button"
+          class="w-full bg-green-600 text-white py-2.5 rounded-xl font-bold text-xs">
+          ✓ Complete & Rate
+        </button>
+        <button id="cancel-btn" type="button"
+          class="w-full bg-gray-100 text-gray-700 py-2.5 rounded-xl font-semibold text-xs">
+          Cancel Booking
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Travel & Parcel History + Driver Rating Modal -->
+  <div id="history-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl flex flex-col max-h-[82dvh]">
+      <div class="flex justify-between items-center border-b pb-2.5 mb-3 shrink-0">
+        <div>
+          <h3 class="text-base font-bold text-gray-900">📜 Travel & Parcel History</h3>
+          <p class="text-[11px] text-gray-500">Rate your drivers & review past trips</p>
+        </div>
+        <button id="close-history-btn" type="button" class="text-gray-400 hover:text-black font-bold text-lg">✕</button>
+      </div>
+
+      <div id="history-list" class="overflow-y-auto space-y-2.5 flex-1 pr-1"></div>
+
+      <div class="border-t pt-3 mt-3 flex justify-between items-center shrink-0">
+        <span id="history-count-label" class="text-xs text-gray-500">0 trips recorded</span>
+        <button id="clear-history-btn" type="button" class="text-xs text-red-600 font-semibold hover:underline">
+          Clear History
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Emergency Contact & Live Location Security Modal -->
+  <div id="safety-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="text-base font-bold text-gray-900">🛡️ Emergency Contact & Live Location</h3>
+        <button id="close-safety-btn" type="button" class="text-gray-400 hover:text-black font-bold text-lg">✕</button>
+      </div>
+
+      <p class="text-xs text-gray-600">
+        Save a trusted contact. Share your real-time GPS pin, 4-digit PIN, route, and vehicle details anytime.
+      </p>
+
+      <div class="space-y-2">
+        <input id="emg-name" type="text" placeholder="Contact Name (e.g. Mom, Aarav)"
+          class="w-full p-2.5 bg-gray-100 rounded-xl text-sm border border-gray-200 outline-none focus:border-black" />
+        <input id="emg-phone" type="tel" placeholder="Phone with Country Code (e.g. +919876543210)"
+          class="w-full p-2.5 bg-gray-100 rounded-xl text-sm border border-gray-200 outline-none focus:border-black" />
+        <button id="save-emg-btn" type="button"
+          class="w-full bg-black text-white py-2.5 rounded-xl text-xs font-bold">
+          Save Emergency Contact
+        </button>
+      </div>
+
+      <div class="border-t pt-3 space-y-2">
+        <div class="text-xs font-bold text-gray-700">Share Live GPS Location Now:</div>
+        <div class="grid grid-cols-3 gap-2">
+          <button id="share-whatsapp-btn" type="button"
+            class="bg-green-600 text-white py-2.5 rounded-xl text-xs font-bold">
+            WhatsApp
+          </button>
+          <button id="share-sms-btn" type="button"
+            class="bg-blue-600 text-white py-2.5 rounded-xl text-xs font-bold">
+            SMS
+          </button>
+          <button id="share-native-btn" type="button"
+            class="bg-red-600 text-white py-2.5 rounded-xl text-xs font-bold">
+            SOS Share
+          </button>
+        </div>
+        <p id="safety-feedback" class="text-[11px] text-center text-green-700 font-medium hidden"></p>
+      </div>
     </div>
   </div>
 
   <script>
-    const pickupCoords = [28.6139, 77.2090];
-    const destinations = [
-      { name: "Airport Terminal 1", coords: [28.5562, 77.1000], km: 12.4 },
-      { name: "City Tech Park", coords: [28.6304, 77.2177], km: 6.2 },
-      { name: "Grand Mall & Plaza", coords: [28.6129, 77.2295], km: 3.5 }
-    ];
+    // --- State ---
+    let appMode = "ride"; // "ride" | "parcel"
+    let pickupCoords = [19.1136, 72.8697]; // Default: Andheri East, Mumbai
+    let dropoffCoords = null;
+    let dropoffName = "";
+    let currentDistanceKm = 0;
+    let selectedTierIndex = 0;
+    let activeSearchField = "dropoff";
+    let searchTimeout = null;
+    let currentTripId = null;
+    let currentTripPin = "";
 
-    let selectedDest = destinations[0];
-    let selectedRate = 1.5;
-    let selectedTier = "RideGo";
     let routeLine = null;
     let driverMarker = null;
     let rideInterval = null;
 
+    const tierCatalog = {
+      ride: [
+        { name: "RideGo", desc: "Mini / Auto", base: 40, rate: 14, driver: "Rahul • Maruti Dzire (MH-02-AB-1234)", icon: "🚖" },
+        { name: "Comfort", desc: "Prime Sedan", base: 60, rate: 19, driver: "Vikram • Honda City (MH-01-CD-5678)", icon: "🚘" },
+        { name: "Black XL", desc: "6-Seater SUV", base: 90, rate: 26, driver: "Suresh • Toyota Innova (MH-04-EF-9012)", icon: "🚙" }
+      ],
+      parcel: [
+        { name: "Bike Express", desc: "Up to 5 kg", base: 30, rate: 9, driver: "Amit • Hero Splendor (MH-02-XY-4321)", icon: "🏍️" },
+        { name: "Mini Van", desc: "Up to 50 kg", base: 80, rate: 18, driver: "Deepak • Maruti Eeco (MH-03-PQ-8765)", icon: "🚐" },
+        { name: "3W Tempo", desc: "Up to 300 kg", base: 140, rate: 25, driver: "Manoj • Piaggio Ape (MH-47-RS-1122)", icon: "🚚" }
+      ]
+    };
+
+    // --- Automated Peak / Night Surge Pricing Check ---
+    function getSurgeMultiplier() {
+      const schedType = document.getElementById('schedule-type').value;
+      const schedVal = document.getElementById('schedule-datetime').value;
+      const targetDate = (schedType === 'later' && schedVal) ? new Date(schedVal) : new Date();
+      const hour = targetDate.getHours();
+
+      // Peak hours: 8-11 AM, 5-9 PM, or Late Night 11 PM-5 AM
+      const isPeak = (hour >= 8 && hour <= 10) || (hour >= 17 && hour <= 20) || (hour >= 23 || hour <= 4);
+      const badge = document.getElementById('surge-badge');
+      if (isPeak) {
+        badge.classList.remove('hidden');
+        return 1.25;
+      } else {
+        badge.classList.add('hidden');
+        return 1.0;
+      }
+    }
+
+    function calculateFare(item) {
+      if (currentDistanceKm <= 0) return 0;
+      const mult = getSurgeMultiplier();
+      return Math.round((item.base + currentDistanceKm * item.rate) * mult);
+    }
+
+    // --- Map Setup ---
     const map = L.map('map', { zoomControl: false }).setView(pickupCoords, 13);
-    L.
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© OpenStreetMap'
+    }).addTo(map);
+    setTimeout(() => map.invalidateSize(), 300);
+
+    const pickupMarker = L.marker(pickupCoords).addTo(map).bindPopup("Pickup Location");
+    let dropoffMarker = null;
+
+    // --- Render Tier Cards & Split Fare ---
+    function renderTierOptions() {
+      const grid = document.getElementById('options-grid');
+      const items = tierCatalog[appMode];
+      grid.innerHTML = '';
+
+      items.forEach((item, idx) => {
+        const isSelected = idx === selectedTierIndex;
+        const fare = calculateFare(item);
+        const priceText = fare > 0 ? `₹${fare}` : "₹--";
+
+        const btn = document.createElement('button');
+        btn.type = "button";
+        btn.className = isSelected
+          ? "border-2 border-black bg-gray-50 p-2.5 rounded-xl text-left transition"
+          : "border border-gray-200 p-2.5 rounded-xl text-left transition";
+
+        btn.innerHTML = `
+          <div class="font-bold text-xs sm:text-sm">${item.icon} ${item.name}</div>
+          <div class="text-[11px] text-gray-500">${item.desc}</div>
+          <div class="font-semibold text-sm mt-1">${priceText}</div>
+        `;
+        btn.addEventListener('click', () => {
+          selectedTierIndex = idx;
+          renderTierOptions();
+        });
+        grid.appendChild(btn);
+      });
+
+      const currentItem = items[selectedTierIndex];
+      const activeFare = calculateFare(currentItem);
+      const splitCount = parseInt(document.getElementById('split-count').value || "1", 10);
+      document.getElementById('split-per-person').textContent = activeFare > 0
+        ? `₹${Math.ceil(activeFare / splitCount)} / person`
+        : "₹-- / person";
+
+      const isScheduled = document.getElementById('schedule-type').value === 'later';
+      document.getElementById('book-btn').textContent = isScheduled
+        ? `Schedule ${currentItem.name}`
+        : (appMode === "ride" ? `Confirm ${currentItem.name}` : `Send Parcel via ${currentItem.name}`);
+    }
+
+    // --- Mode Switching (Ride vs Parcel) ---
+    document.getElementById('mode-ride-btn').addEventListener('click', () => {
+      appMode = "ride";
+      selectedTierIndex = 0;
+      document.getElementById('mode-ride-btn').className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-black text-white transition";
+      document.getElementById('mode-parcel-btn').className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:text-black transition";
+      document.getElementById('parcel-details-box').classList.add('hidden');
+      document.getElementById('split-fare-box').classList.remove('opacity-50', 'pointer-events-none');
+      renderTierOptions();
+    });
+
+    document.getElementById('mode-parcel-btn').addEventListener('click', () => {
+      appMode = "parcel";
+      selectedTierIndex = 0;
+      document.getElementById('mode-parcel-btn').className = "px-3.5 py-1.5 rounded-lg text-xs font-bold bg-black text-white transition";
+      document.getElementById('mode-ride-btn').className = "px-3.5 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:text-black transition";
+      document.getElementById('parcel-details-box').classList.remove('hidden');
+      document.getElementById('split-fare-box').classList.add('opacity-50', 'pointer-events-none');
+      renderTierOptions();
+    });
+
+    // --- Schedule & Split Fare Listeners ---
+    document.getElementById('schedule-type').addEventListener('change', (e) => {
+      const dtInput = document.getElementById('schedule-datetime');
+      if (e.target.value === 'later') {
+        dtInput.classList.remove('hidden');
+        if (!dtInput.value) {
+          const nextHour = new Date(Date.now() + 3600000);
+          dtInput.value = nextHour.toISOString().slice(0, 16);
+        }
+      } else {
+        dtInput.classList.add('hidden');
+      }
+      renderTierOptions();
+    });
+
+    document.getElementById('schedule-datetime').addEventListener('change', renderTierOptions);
+    document.getElementById('split-count').addEventListener('change', renderTierOptions);
+
+    document.getElementById('share-split-btn').addEventListener('click', () => {
+      const currentItem = tierCatalog[appMode][selectedTierIndex];
+      const total = calculateFare(currentItem);
+      const count = parseInt(document.getElementById('split-count').value || "1", 10);
+      if (total <= 0) {
+        alert("Select a destination first to calculate the split fare.");
+        return;
+      }
+      const perPerson = Math.ceil(total / count);
+      const msg = encodeURIComponent(
+        `Trvl Fare Split 🚖\nRoute: ${document.getElementById('pickup-input').value} → ${dropoffName}\nTotal (${currentItem.name}): ₹${total}\nSplit (${count} riders): ₹${perPerson} each`
+      );
+      window.open(`https://wa.me/?text=${msg}`, '_blank');
+    });
+
+    // --- Geolocation & Reverse Geocoding ---
+    async function reverseGeocode(lat, lng) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`);
+        const data = await res.json();
+        return data.display_name ? data.display_name.split(',').slice(0, 3).join(', ') : `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      } catch {
+        return "Current GPS Location";
+      }
+    }
+
+    function locateUser() {
+      const pickupInput = document.getElementById('pickup-input');
+      pickupInput.value = "Locating via GPS...";
+      if (!navigator.geolocation) {
+        pickupInput.value = "Andheri East, Mumbai (Default)";
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          pickupCoords = [pos.coords.latitude, pos.coords.longitude];
+          pickupMarker.setLatLng(pickupCoords).openPopup();
+          map.setView(pickupCoords, 14);
+          pickupInput.value = await reverseGeocode(pickupCoords[0], pickupCoords[1]);
+          if (dropoffCoords) calculateRealRoute();
+        },
+        () => {
+          pickupInput.value = "Andheri East, Mumbai (Enable GPS for live)";
+        },
+        { enableHighAccuracy: true, timeout: 8000 }
+      );
+    }
+
+    document.getElementById('locate-btn').addEventListener('click', locateUser);
+
+    // --- Fetch Most Visited / Popular Places Around Drop Location ---
+    async function fetchPopularNearby(lat, lon) {
+      const box = document.getElementById('popular-places-box');
+      const list = document.getElementById('popular-places-list');
+      const status = document.getElementById('popular-status');
+
+      box.classList.remove('hidden');
+      status.textContent = "Finding hotspots...";
+      list.innerHTML = "";
+
+      const query = `
+        [out:json][timeout:10];
+        (
+          node["tourism"~"attraction|museum|viewpoint|theme_park"](around:1500,${lat},${lon});
+          node["shop"~"mall|department_store"](around:1500,${lat},${lon});
+          node["amenity"~"restaurant|cafe|place_of_worship|cinema"](around:1200,${lat},${lon});
+          node["railway"="station"](around:1500,${lat},${lon});
+        );
+        out body 15;
+      `;
+
+      try {
+        const res = await fetch("https://overpass-api.de/api/interpreter", {
+          method: "POST",
+          body: "data=" + encodeURIComponent(query)
+        });
+        const data = await res.json();
+        const uniquePlaces = [];
+        const seen = new Set();
+
+        (data.elements || []).forEach(el => {
+          const name = el.tags && el.tags.name;
+          if (name && !seen.has(name)) {
+            seen.add(name);
+            uniquePlaces.push({ name, lat: el.lat, lon: el.lon });
+          }
+        });
+
+        if (!uniquePlaces.length) {
+          status.textContent = "No landmarks tagged nearby";
+          return;
+        }
+
+        status.textContent = `${Math.min(6, uniquePlaces.length)} hotspots`;
+        uniquePlaces.slice(0, 6).forEach(spot => {
+          const chip = document.createElement('button');
+          chip.type = "button";
+          chip.className = "text-[11px] bg-white hover:bg-amber-100 text-amber-950 border border-amber-300 px-2.5 py-1 rounded-full font-medium transition";
+          chip.textContent = `📍 ${spot.name}`;
+          chip.addEventListener('click', () => {
+            setDropoffLocation(spot.lat, spot.lon, spot.name, false);
+          });
+          list.appendChild(chip);
+        });
+      } catch {
+        status.textContent = "Could not load hotspots";
+      }
+    }
+
+    function setDropoffLocation(lat, lon, label, refreshHotspots = true) {
+      dropoffCoords = [lat, lon];
+      dropoffName = label;
+      document.getElementById('dropoff-input').value = label;
+      document.getElementById('clear-dropoff').classList.remove('hidden');
+
+      if (!dropoffMarker) {
+        dropoffMarker = L.marker(dropoffCoords).addTo(map);
+      } else {
+        dropoffMarker.setLatLng(dropoffCoords);
+      }
+      dropoffMarker.bindPopup(`Drop: ${label}`).openPopup();
+
+      calculateRealRoute();
+      if (refreshHotspots) fetchPopularNearby(lat, lon);
+    }
+
+    // --- All-India Place Search (Nominatim) ---
+    async function searchIndiaPlaces(query) {
+      const resultsList = document.getElementById('search-results');
+      if (query.trim().length < 2) {
+        resultsList.classList.add('hidden');
+        return;
+      }
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&countrycodes=in&limit=5&q=${encodeURIComponent(query)}`;
+        const res = await fetch(url);
+        const places = await res.json();
+
+        resultsList.innerHTML = '';
+        if (!places.length) {
+          resultsList.innerHTML = '<li class="p-2.5 text-xs text-gray-500">No places found in India. Try adding city name.</li>';
+          resultsList.classList.remove('hidden');
+          return;
+        }
+
+        places.forEach(place => {
+          const li = document.createElement('li');
+          li.className = "p-2.5 hover:bg-gray-100 cursor-pointer text-xs font-medium text-gray-800";
+          li.textContent = place.display_name;
+          li.addEventListener('click', () => {
+            const lat = parseFloat(place.lat);
+            const lon = parseFloat(place.lon);
+            const shortName = place.display_name.split(',').slice(0, 2).join(', ');
+
+            if (activeSearchField === 'pickup') {
+              pickupCoords = [lat, lon];
+              pickupMarker.setLatLng(pickupCoords);
+              document.getElementById('pickup-input').value = shortName;
+              map.setView(pickupCoords, 14);
+              if (dropoffCoords) calculateRealRoute();
+            } else {
+              setDropoffLocation(lat, lon, shortName, true);
+            }
+            resultsList.classList.add('hidden');
+          });
+          resultsList.appendChild(li);
+        });
+        resultsList.classList.remove('hidden');
+      } catch {
+        resultsList.classList.add('hidden');
+      }
+    }
+
+    document.getElementById('pickup-input').addEventListener('input', (e) => {
+      activeSearchField = 'pickup';
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => searchIndiaPlaces(e.target.value), 350);
+    });
+
+    document.getElementById('dropoff-input').addEventListener('input', (e) => {
+      activeSearchField = 'dropoff';
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => searchIndiaPlaces(e.target.value), 350);
+    });
+
+    document.getElementById('clear-dropoff').addEventListener('click', () => {
+      dropoffCoords = null;
+      dropoffName = "";
+      currentDistanceKm = 0;
+      document.getElementById('dropoff-input').value = "";
+      document.getElementById('clear-dropoff').classList.add('hidden');
+      document.getElementById('search-results').classList.add('hidden');
+      document.getElementById('popular-places-box').classList.add('hidden');
+      document.getElementById('distance-label').textContent = "Select destination";
+      if (dropoffMarker) { map.removeLayer(dropoffMarker); dropoffMarker = null; }
+      if (routeLine) { map.removeLayer(routeLine); routeLine = null; }
+      renderTierOptions();
+    });
+
+    // --- Real Driving Route via OSRM ---
+    async function calculateRealRoute() {
+      if (!dropoffCoords) return;
+      document.getElementById('distance-label').textContent = "Calculating route...";
+      try {
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${pickupCoords[1]},${pickupCoords[0]};${dropoffCoords[1]},${dropoffCoords[0]}?overview=full&geometries=geojson`;
+        const res = await fetch(osrmUrl);
+        const data = await res.json();
+
+        if (data.routes && data.routes.length > 0) {
+          const route = data.routes[0];
+          currentDistanceKm = route.distance / 1000;
+          const mins = Math.max(1, Math.round(route.duration / 60));
+          document.getElementById('distance-label').textContent = `${currentDistanceKm.toFixed(1)} km • ~${mins} min`;
+
+          const latLngs = route.geometry.coordinates.map(c => [c[1], c[0]]);
+          if (routeLine) map.removeLayer(routeLine);
+          routeLine = L.polyline(latLngs, { color: 'black', weight: 5 }).addTo(map);
+          map.fitBounds(routeLine.getBounds(), { padding: [45, 45] });
+        } else {
+          drawStraightFallback();
+        }
+      } catch {
+        drawStraightFallback();
+      }
+      renderTierOptions();
+    }
+
+    function drawStraightFallback() {
+      currentDistanceKm = map.distance(pickupCoords, dropoffCoords) / 1000;
+      document.getElementById('distance-label').textContent = `${currentDistanceKm.toFixed(1)} km`;
+      if (routeLine) map.removeLayer(routeLine);
+      routeLine = L.polyline([pickupCoords, dropoffCoords], { color: 'black', weight: 4, dashArray: '8, 8' }).addTo(map);
+      map.fitBounds(routeLine.getBounds(), { padding: [45, 45] });
+    }
+
+    // --- Trip History & Driver Rating Persistence ---
+    function getTripHistory() {
+      return JSON.parse(localStorage.getItem('trvl_trip_history') || '[]');
+    }
+
+    function saveTripToHistory(entry) {
+      const history = getTripHistory();
+      history.unshift(entry);
+      localStorage.setItem('trvl_trip_history', JSON.stringify(history));
+    }
+
+    function rateTrip(tripId, stars) {
+      const history = getTripHistory().map(item =>
+        item.id === tripId ? { ...item, rating: stars } : item
+      );
+      localStorage.setItem('trvl_trip_history', JSON.stringify(history));
+      renderHistoryList();
+    }
+
+    function renderHistoryList() {
+      const list = document.getElementById('history-list');
+      const history = getTripHistory();
+      document.getElementById('history-count-label').textContent = `${history.length} trip(s) recorded`;
+
+      if (!history.length) {
+        list.innerHTML = '<div class="text-center text-xs text-gray-400 py-8">No trips or parcels yet. Book your first ride to see it here!</div>';
+        return;
+      }
+
+      list.innerHTML = '';
+      history.forEach(item => {
+        const card = document.createElement('div');
+        card.className = "border border-gray-200 rounded-xl p-3 bg-gray-50 space-y-1.5";
+
+        const starsHtml = [1, 2, 3, 4, 5].map(num => {
+          const active = (item.rating || 0) >= num;
+          return `<button type="button" data-id="${item.id}" data-star="${num}"
+            class="star-btn text-base ${active ? 'text-amber-500' : 'text-gray-300'} hover:scale-110 transition">★</button>`;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-gray-900">${item.icon} ${item.tier} (${item.mode.toUpperCase()})</span>
+            <span class="text-xs font-extrabold text-black">₹${item.fare}</span>
+          </div>
+          <div class="text-[11px] text-gray-600 truncate">🚩 ${item.pickup}</div>
+          <div class="text-[11px] text-gray-800 font-medium truncate">🏁 ${item.dropoff}</div>
+          <div class="text-[11px] text-gray-500">${item.driver}</div>
+          <div class="flex justify-between items-center pt-1 border-t border-gray-200">
+            <span class="text-[10px] text-gray-400">${item.date} • PIN ${item.pin}</span>
+            <div class="flex items-center gap-0.5">${starsHtml}</div>
+          </div>
+        `;
+        list.appendChild(card);
+      });
+
+      list.querySelectorAll('.star-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          rateTrip(btn.dataset.id, parseInt(btn.dataset.star, 10));
+        });
+      });
+    }
+
+    document.getElementById('open-history-btn').addEventListener('click', () => {
+      renderHistoryList();
+      document.getElementById('history-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('close-history-btn').addEventListener('click', () => {
+      document.getElementById('history-modal').classList.add('hidden');
+    });
+
+    document.getElementById('clear-history-btn').addEventListener('click', () => {
+      localStorage.removeItem('trvl_trip_history');
+      renderHistoryList();
+    });
+
+    // --- Confirm Booking (Ride or Parcel + Auto PIN + History Log) ---
+    document.getElementById('book-btn').addEventListener('click', () => {
+      if (!dropoffCoords) {
+        const dropInput = document.getElementById('dropoff-input');
+        dropInput.focus();
+        dropInput.placeholder = "Please type & pick a destination first!";
+        return;
+      }
+
+      if (appMode === "parcel") {
+        const rName = document.getElementById('receiver-name').value.trim();
+        const rPhone = document.getElementById('receiver-phone').value.trim();
+        if (!rName || !rPhone) {
+          alert("Please enter Receiver Name and Phone Number for parcel delivery.");
+          return;
+        }
+      }
+
+      const chosen = tierCatalog[appMode][selectedTierIndex];
+      const fare = calculateFare(chosen);
+      const isScheduled = document.getElementById('schedule-type').value === 'later';
+      const schedTime = document.getElementById('schedule-datetime').value;
+
+      // Auto-generate 4-digit security OTP PIN
+      currentTripPin = String(Math.floor(1000 + Math.random() * 9000));
+      currentTripId = String(Date.now());
+      document.getElementById('trip-pin-display').textContent = currentTripPin;
+
+      // Save to Travel History immediately
+      saveTripToHistory({
+        id: currentTripId,
+        mode: appMode,
+        tier: chosen.name,
+        icon: chosen.icon,
+        driver: chosen.driver,
+        pickup: document.getElementById('pickup-input').value,
+        dropoff: dropoffName,
+        fare,
+        pin: currentTripPin,
+        date: isScheduled && schedTime ? `Scheduled: ${schedTime.replace('T', ' ')}` : new Date().toLocaleString(),
+        rating: 0
+      });
+
+      document.getElementById('booking-form').classList.add('hidden');
+      document.getElementById('ride-status-panel').classList.remove('hidden');
+      document.getElementById('status-badge').textContent = isScheduled ? "Scheduled" : (appMode === "ride" ? "Driver En Route" : "Courier En Route");
+      document.getElementById('driver-eta').textContent = isScheduled
+        ? `Scheduled for ${schedTime.replace('T', ' ')}`
+        : (appMode === "ride" ? "Driver arriving in 3 mins..." : "Courier arriving for pickup in 4 mins...");
+      document.getElementById('driver-info').textContent = chosen.driver;
+
+      if (appMode === "ride") {
+        document.getElementById('trip-summary').textContent = `${chosen.name} (₹${fare}) • To ${dropoffName} (${currentDistanceKm.toFixed(1)} km)`;
+      } else {
+        const rName = document.getElementById('receiver-name').value.trim();
+        const note = document.getElementById('parcel-note').value.trim() || "Parcel";
+        document.getElementById('trip-summary').textContent = `📦 ${note} for ${rName} • ₹${fare} (${currentDistanceKm.toFixed(1)} km)`;
+      }
+
+      const vehicleIcon = L.divIcon({ html: chosen.icon, className: 'car-icon', iconSize: [30, 30] });
+      let driverLat = pickupCoords[0] + 0.008;
+      let driverLng = pickupCoords[1] + 0.008;
+      if (driverMarker) map.removeLayer(driverMarker);
+      driverMarker = L.marker([driverLat, driverLng], { icon: vehicleIcon }).addTo(map);
+
+      let step = 0;
+      const totalSteps = 20;
+      rideInterval = setInterval(() => {
+        step++;
+        const progress = step / totalSteps;
+        driverMarker.setLatLng([
+          driverLat + (pickupCoords[0] - driverLat) * progress,
+          driverLng + (pickupCoords[1] - driverLng) * progress
+        ]);
+        if (step >= totalSteps) {
+          clearInterval(rideInterval);
+          document.getElementById('driver-eta').textContent = appMode === "ride"
+            ? `Driver arrived! Verify PIN ${currentTripPin}`
+            : `Courier arrived! Verify PIN ${currentTripPin}`;
+          document.getElementById('status-badge').textContent = "Arrived";
+        }
+      }, 500);
+    });
+
+    document.getElementById('complete-trip-btn').addEventListener('click', () => {
+      clearInterval(rideInterval);
+      if (driverMarker) { map.removeLayer(driverMarker); driverMarker = null; }
+      document.getElementById('ride-status-panel').classList.add('hidden');
+      document.getElementById('booking-form').classList.remove('hidden');
+      document.getElementById('status-badge').textContent = "Ready";
+      renderHistoryList();
+      document.getElementById('history-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('cancel-btn').addEventListener('click', () => {
+      clearInterval(rideInterval);
+      if (driverMarker) { map.removeLayer(driverMarker); driverMarker = null; }
+      document.getElementById('ride-status-panel').classList.add('hidden');
+      document.getElementById('booking-form').classList.remove('hidden');
+      document.getElementById('status-badge').textContent = "Ready";
+    });
+
+    // --- Security & Emergency Live Location Sharing ---
+    function loadEmergencyContact() {
+      const saved = JSON.parse(localStorage.getItem('trvl_emergency_contact') || 'null');
+      const label = document.getElementById('active-contact-label');
+      if (saved && saved.name) {
+        document.getElementById('emg-name').value = saved.name;
+        document.getElementById('emg-phone').value = saved.phone || '';
+        label.textContent = `Contact: ${saved.name} (${saved.phone || 'Saved'})`;
+      } else {
+        label.textContent = "Tap Safety at top to add contact";
+      }
+      return saved;
+    }
+
+    function buildLiveSafetyMessage() {
+      const contact = loadEmergencyContact();
+      const mapsLink = `https://www.google.com/maps?q=${pickupCoords[0]},${pickupCoords[1]}`;
+      const chosen = tierCatalog[appMode][selectedTierIndex];
+      const destText = dropoffName ? `Heading to: ${dropoffName}` : "Destination not set yet";
+      const pinText = currentTripPin ? `\n🔐 Trip PIN: ${currentTripPin}` : "";
+      const greeting = contact && contact.name ? `Hi ${contact.name}, ` : "";
+
+      return `${greeting}I'm sharing my live Trvl location for safety.\n📍 Live Pin: ${mapsLink}\n🚩 Pickup: ${document.getElementById('pickup-input').value}\n🏁 ${destText}\n🚘 Vehicle/Partner: ${chosen.driver}${pinText}`;
+    }
+
+    document.getElementById('open-safety-btn').addEventListener('click', () => {
+      loadEmergencyContact();
+      document.getElementById('safety-modal').classList.remove('hidden');
+    });
+
+    document.getElementById('close-safety-btn').addEventListener('click', () => {
+      document.getElementById('safety-modal').classList.add('hidden');
+    });
+
+    document.getElementById('save-emg-btn').addEventListener('click', () => {
+      const name = document.getElementById('emg-name').value.trim();
+      const phone = document.getElementById('emg-phone').value.trim();
+      if (!name || !phone) {
+        alert("Enter both contact name and phone number.");
+        return;
+      }
+      localStorage.setItem('trvl_emergency_contact', JSON.stringify({ name, phone }));
+      loadEmergencyContact();
+      const fb = document.getElementById('safety-feedback');
+      fb.textContent = `Saved ${name} as your emergency contact!`;
+      fb.classList.remove('hidden');
+    });
+
+    function shareViaWhatsApp() {
+      const contact = loadEmergencyContact();
+      const msg = encodeURIComponent(buildLiveSafetyMessage());
+      const cleanPhone = contact && contact.phone ? contact.phone.replace(/[^0-9]/g, '') : '';
+      const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}?text=${msg}` : `https://wa.me/?text=${msg}`;
+      window.open(waUrl, '_blank');
+    }
+
+    function shareViaSMS() {
+      const contact = loadEmergencyContact();
+      const msg = encodeURIComponent(buildLiveSafetyMessage());
+      const phone = contact && contact.phone ? contact.phone.trim() : '';
+      window.location.href = `sms:${phone}?body=${msg}`;
+    }
+
+    async function shareViaNativeSOS() {
+      const text = buildLiveSafetyMessage();
+      const mapsLink = `https://www.google.com/maps?q=${pickupCoords[0]},${pickupCoords[1]}`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: "Trvl Live Location SOS", text, url: mapsLink });
+          return;
+        } catch {}
+      }
+      shareViaWhatsApp();
+    }
+
+    document.getElementById('share-whatsapp-btn').addEventListener('click', shareViaWhatsApp);
+    document.getElementById('share-sms-btn').addEventListener('click', shareViaSMS);
+    document.getElementById('share-native-btn').addEventListener('click', shareViaNativeSOS);
+    document.getElementById('trip-share-btn').addEventListener('click', shareViaNativeSOS);
+
+    // --- Initialize ---
+    getSurgeMultiplier();
+    renderTierOptions();
+    loadEmergencyContact();
+    locateUser();
+  </script>
+</body>
+</html>
